@@ -1,0 +1,84 @@
+
+# ==================================================
+# AlfTekPro HRMS - Root .dockerignore
+# ==================================================
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Build Artifacts
+**/bin/
+**/obj/
+**/out/
+**/publish/
+**/dist/
+**/build/
+**/.next/
+**/node_modules/
+
+# Dependencies & Package Managers
+**/packages/
+.nuget/
+**/.pnp
+.pnp.js
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+npm-debug.log
+yarn-error.log
+
+# IDE & Editor
+.vscode/
+.vs/
+.idea/
+*.swp
+*.swo
+*~
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pfx
+*.key
+*.pem
+*.pubxml
+*.publishsettings
+
+# Logs
+*.log
+logs/
+**/logs/
+
+# Tests & Coverage
+**/TestResults/
+**/*.trx
+**/*.coverage
+htmlcov/
+.nyc_output/
+
+# Temporary Files
+**/tmp/
+**/temp/
+.cache/
+
+# OS Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Docker
+docker-compose*.yml
+.dockerignore
+Dockerfile*
+
+# Miscellaneous
+.claude/
+*.md

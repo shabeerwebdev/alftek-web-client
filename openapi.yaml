@@ -1,0 +1,4369 @@
+openapi: 3.0.3
+info:
+  title: AlfTekPro Multi-Tenant HRMS API
+  version: 1.0.0
+  description: |
+    Multi-tenant HRMS system with row-level isolation, supporting multiple regions (UAE, USA, India).
+
+    ## Architecture
+    - **Authentication**: JWT Bearer tokens with tenant_id in claims
+    - **Multi-Tenancy**: Row-level isolation with automatic query filtering
+    - **Regions**: UAE (RTL/Arabic), USA (LTR/English), India (LTR/Hindi)
+
+    ## Response Wrapper
+    All responses use `ApiResponse<T>` with `{ success, message, data }`.
+
+    ## Roles
+    - SA (Super Admin), TA (Tenant Admin), MGR (Manager), PA (Payroll Admin), EMP (Employee)
+  contact:
+    name: AlfTekPro Support
+    email: support@alftekpro.com
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://api.alftekpro.com/api
+    description: Production
+  - url: https://dev-api.alftekpro.com/api
+    description: Development
+  - url: http://localhost:5001/api
+    description: Local Development
+
+tags:
+  - name: Auth
+    description: Authentication and authorization
+  - name: Regions
+    description: Region configuration (public)
+  - name: Tenants
+    description: Tenant onboarding and management
+  - name: Departments
+    description: Department hierarchy management
+  - name: Designations
+    description: Job designation management
+  - name: Locations
+    description: Office location management
+  - name: Employees
+    description: Employee management
+  - name: ShiftMasters
+    description: Shift master data
+  - name: EmployeeRosters
+    description: Employee shift roster assignment
+  - name: AttendanceLogs
+    description: Attendance tracking with clock-in/out
+  - name: LeaveTypes
+    description: Leave type configuration
+  - name: LeaveBalances
+    description: Leave balance management
+  - name: LeaveRequests
+    description: Leave request and approval workflow
+  - name: SalaryComponents
+    description: Salary component configuration
+  - name: SalaryStructures
+    description: Salary structure management
+  - name: PayrollRuns
+    description: Payroll processing
+  - name: Payslips
+    description: Payslip viewing
+  - name: UserTasks
+    description: Action Center - unified task management
+  - name: Assets
+    description: Asset management and assignment
+  - name: FormTemplates
+    description: Dynamic form schema management
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ==================== AUTH ====================
+  /auth/login:
+    post:
+      operationId: login
+      tags: [Auth]
+      summary: User login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      tags: [Auth]
+      summary: Refresh access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RefreshTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [Auth]
+      summary: User logout
+      description: Invalidate refresh token. Requires authentication.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  # ==================== REGIONS ====================
+  /regions:
+    get:
+      operationId: getAllRegions
+      tags: [Regions]
+      summary: Get all regions
+      security: []
+      responses:
+        '200':
+          description: List of regions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RegionResponse'
+
+  /regions/{id}:
+    get:
+      operationId: getRegionById
+      tags: [Regions]
+      summary: Get region by ID
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Region details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RegionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /regions/code/{code}:
+    get:
+      operationId: getRegionByCode
+      tags: [Regions]
+      summary: Get region by code
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Region details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RegionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== TENANTS ====================
+  /tenants/onboard:
+    post:
+      operationId: onboardTenant
+      tags: [Tenants]
+      summary: Tenant onboarding
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantOnboardingRequest'
+      responses:
+        '201':
+          description: Tenant created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TenantOnboardingResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Subdomain already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tenants/check-domain/{subdomain}:
+    get:
+      operationId: checkDomainAvailability
+      tags: [Tenants]
+      summary: Check subdomain availability
+      security: []
+      parameters:
+        - name: subdomain
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Availability status
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/CheckDomainResponse'
+
+  /tenants/{tenantId}:
+    get:
+      operationId: getTenantById
+      tags: [Tenants]
+      summary: Get tenant by ID
+      description: Requires SA or TA role
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Tenant details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TenantOnboardingResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /tenants/subdomain/{subdomain}:
+    get:
+      operationId: getTenantBySubdomain
+      tags: [Tenants]
+      summary: Get tenant by subdomain
+      security: []
+      parameters:
+        - name: subdomain
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tenant details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TenantOnboardingResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== DEPARTMENTS ====================
+  /departments:
+    get:
+      operationId: getAllDepartments
+      tags: [Departments]
+      summary: Get all departments
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Department list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DepartmentResponse'
+    post:
+      operationId: createDepartment
+      tags: [Departments]
+      summary: Create department
+      description: Requires SA, TA, or MGR role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentRequest'
+      responses:
+        '201':
+          description: Department created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DepartmentResponse'
+
+  /departments/hierarchy:
+    get:
+      operationId: getDepartmentHierarchy
+      tags: [Departments]
+      summary: Get department hierarchy tree
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Department hierarchy
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DepartmentHierarchyResponse'
+
+  /departments/{id}:
+    get:
+      operationId: getDepartmentById
+      tags: [Departments]
+      summary: Get department by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Department details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DepartmentResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateDepartment
+      tags: [Departments]
+      summary: Update department
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentRequest'
+      responses:
+        '200':
+          description: Department updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DepartmentResponse'
+    delete:
+      operationId: deleteDepartment
+      tags: [Departments]
+      summary: Delete department
+      description: Requires SA or TA role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Department deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /departments/{parentId}/children:
+    get:
+      operationId: getChildDepartments
+      tags: [Departments]
+      summary: Get child departments
+      parameters:
+        - name: parentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Child departments
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DepartmentResponse'
+
+  # ==================== DESIGNATIONS ====================
+  /designations:
+    get:
+      operationId: getAllDesignations
+      tags: [Designations]
+      summary: Get all designations
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Designation list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DesignationResponse'
+    post:
+      operationId: createDesignation
+      tags: [Designations]
+      summary: Create designation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignationRequest'
+      responses:
+        '201':
+          description: Designation created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DesignationResponse'
+
+  /designations/{id}:
+    get:
+      operationId: getDesignationById
+      tags: [Designations]
+      summary: Get designation by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Designation details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DesignationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateDesignation
+      tags: [Designations]
+      summary: Update designation
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesignationRequest'
+      responses:
+        '200':
+          description: Designation updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DesignationResponse'
+    delete:
+      operationId: deleteDesignation
+      tags: [Designations]
+      summary: Delete designation
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Designation deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  # ==================== LOCATIONS ====================
+  /locations:
+    get:
+      operationId: getAllLocations
+      tags: [Locations]
+      summary: Get all locations
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Location list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LocationResponse'
+    post:
+      operationId: createLocation
+      tags: [Locations]
+      summary: Create location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationRequest'
+      responses:
+        '201':
+          description: Location created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LocationResponse'
+
+  /locations/{id}:
+    get:
+      operationId: getLocationById
+      tags: [Locations]
+      summary: Get location by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Location details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LocationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateLocation
+      tags: [Locations]
+      summary: Update location
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationRequest'
+      responses:
+        '200':
+          description: Location updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LocationResponse'
+    delete:
+      operationId: deleteLocation
+      tags: [Locations]
+      summary: Delete location
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Location deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  # ==================== EMPLOYEES ====================
+  /employees:
+    get:
+      operationId: getAllEmployees
+      tags: [Employees]
+      summary: Get all employees
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Active, OnLeave, OnSuspension, Exited]
+        - name: departmentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: designationId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: locationId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Employee list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/EmployeeResponse'
+    post:
+      operationId: createEmployee
+      tags: [Employees]
+      summary: Create employee
+      description: Requires SA, TA, or MGR role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeRequest'
+      responses:
+        '201':
+          description: Employee created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /employees/{id}:
+    get:
+      operationId: getEmployeeById
+      tags: [Employees]
+      summary: Get employee by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Employee details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateEmployee
+      tags: [Employees]
+      summary: Update employee
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeRequest'
+      responses:
+        '200':
+          description: Employee updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeResponse'
+    delete:
+      operationId: deleteEmployee
+      tags: [Employees]
+      summary: Delete employee
+      description: Requires SA or TA role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Employee deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /employees/code/{code}:
+    get:
+      operationId: getEmployeeByCode
+      tags: [Employees]
+      summary: Get employee by code
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Employee details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /employees/{id}/status:
+    patch:
+      operationId: updateEmployeeStatus
+      tags: [Employees]
+      summary: Update employee status
+      description: Requires SA, TA, or MGR role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: string
+              enum: [Active, OnLeave, OnSuspension, Exited]
+      responses:
+        '200':
+          description: Status updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeResponse'
+
+  # ==================== SHIFT MASTERS ====================
+  /shiftmasters:
+    get:
+      operationId: getAllShiftMasters
+      tags: [ShiftMasters]
+      summary: Get all shifts
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Shift list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ShiftMasterResponse'
+    post:
+      operationId: createShiftMaster
+      tags: [ShiftMasters]
+      summary: Create shift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftMasterRequest'
+      responses:
+        '201':
+          description: Shift created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ShiftMasterResponse'
+
+  /shiftmasters/{id}:
+    get:
+      operationId: getShiftMasterById
+      tags: [ShiftMasters]
+      summary: Get shift by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Shift details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ShiftMasterResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateShiftMaster
+      tags: [ShiftMasters]
+      summary: Update shift
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftMasterRequest'
+      responses:
+        '200':
+          description: Shift updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/ShiftMasterResponse'
+    delete:
+      operationId: deleteShiftMaster
+      tags: [ShiftMasters]
+      summary: Delete shift
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Shift deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  # ==================== EMPLOYEE ROSTERS ====================
+  /employeerosters:
+    get:
+      operationId: getAllEmployeeRosters
+      tags: [EmployeeRosters]
+      summary: Get all rosters
+      parameters:
+        - name: employeeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: shiftId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: effectiveDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Roster list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/EmployeeRosterResponse'
+    post:
+      operationId: createEmployeeRoster
+      tags: [EmployeeRosters]
+      summary: Create roster entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeRosterRequest'
+      responses:
+        '201':
+          description: Roster created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeRosterResponse'
+
+  /employeerosters/{id}:
+    get:
+      operationId: getEmployeeRosterById
+      tags: [EmployeeRosters]
+      summary: Get roster by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Roster details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeRosterResponse'
+    put:
+      operationId: updateEmployeeRoster
+      tags: [EmployeeRosters]
+      summary: Update roster
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeRosterRequest'
+      responses:
+        '200':
+          description: Roster updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeRosterResponse'
+    delete:
+      operationId: deleteEmployeeRoster
+      tags: [EmployeeRosters]
+      summary: Delete roster
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Roster deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /employeerosters/employee/{employeeId}/current:
+    get:
+      operationId: getCurrentRosterForEmployee
+      tags: [EmployeeRosters]
+      summary: Get current roster for employee
+      parameters:
+        - name: employeeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current roster
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/EmployeeRosterResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== ATTENDANCE LOGS ====================
+  /attendancelogs:
+    get:
+      operationId: getAllAttendanceLogs
+      tags: [AttendanceLogs]
+      summary: Get attendance logs
+      parameters:
+        - name: employeeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Present, Absent, Late, HalfDay]
+        - name: isLate
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Attendance logs
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AttendanceLogResponse'
+
+  /attendancelogs/{id}:
+    get:
+      operationId: getAttendanceLogById
+      tags: [AttendanceLogs]
+      summary: Get attendance log by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Attendance log details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AttendanceLogResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteAttendanceLog
+      tags: [AttendanceLogs]
+      summary: Delete attendance log
+      description: Requires SA or TA role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Attendance log deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /attendancelogs/employee/{employeeId}/today:
+    get:
+      operationId: getTodayAttendance
+      tags: [AttendanceLogs]
+      summary: Get today's attendance for employee
+      parameters:
+        - name: employeeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Today's attendance
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AttendanceLogResponse'
+
+  /attendancelogs/clock-in:
+    post:
+      operationId: clockIn
+      tags: [AttendanceLogs]
+      summary: Clock in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClockInRequest'
+      responses:
+        '200':
+          description: Clock-in recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AttendanceLogResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /attendancelogs/clock-out:
+    post:
+      operationId: clockOut
+      tags: [AttendanceLogs]
+      summary: Clock out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClockOutRequest'
+      responses:
+        '200':
+          description: Clock-out recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AttendanceLogResponse'
+
+  /attendancelogs/{id}/regularize:
+    post:
+      operationId: regularizeAttendance
+      tags: [AttendanceLogs]
+      summary: Regularize attendance
+      description: Requires SA, TA, or MGR role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegularizationRequest'
+      responses:
+        '200':
+          description: Attendance regularized
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AttendanceLogResponse'
+
+  # ==================== LEAVE TYPES ====================
+  /leavetypes:
+    get:
+      operationId: getAllLeaveTypes
+      tags: [LeaveTypes]
+      summary: Get all leave types
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Leave type list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LeaveTypeResponse'
+    post:
+      operationId: createLeaveType
+      tags: [LeaveTypes]
+      summary: Create leave type
+      description: Requires SA or TA role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveTypeRequest'
+      responses:
+        '201':
+          description: Leave type created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveTypeResponse'
+
+  /leavetypes/{id}:
+    get:
+      operationId: getLeaveTypeById
+      tags: [LeaveTypes]
+      summary: Get leave type by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Leave type details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveTypeResponse'
+    put:
+      operationId: updateLeaveType
+      tags: [LeaveTypes]
+      summary: Update leave type
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveTypeRequest'
+      responses:
+        '200':
+          description: Leave type updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveTypeResponse'
+    delete:
+      operationId: deleteLeaveType
+      tags: [LeaveTypes]
+      summary: Delete leave type
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Leave type deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /leavetypes/code/{code}:
+    get:
+      operationId: getLeaveTypeByCode
+      tags: [LeaveTypes]
+      summary: Get leave type by code
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Leave type details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveTypeResponse'
+
+  # ==================== LEAVE BALANCES ====================
+  /leavebalances:
+    get:
+      operationId: getAllLeaveBalances
+      tags: [LeaveBalances]
+      summary: Get all leave balances
+      parameters:
+        - name: employeeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: leaveTypeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Leave balance list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LeaveBalanceResponse'
+    post:
+      operationId: createLeaveBalance
+      tags: [LeaveBalances]
+      summary: Create leave balance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveBalanceRequest'
+      responses:
+        '201':
+          description: Leave balance created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveBalanceResponse'
+
+  /leavebalances/{id}:
+    get:
+      operationId: getLeaveBalanceById
+      tags: [LeaveBalances]
+      summary: Get leave balance by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Leave balance details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveBalanceResponse'
+    put:
+      operationId: updateLeaveBalance
+      tags: [LeaveBalances]
+      summary: Update leave balance
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveBalanceRequest'
+      responses:
+        '200':
+          description: Leave balance updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveBalanceResponse'
+    delete:
+      operationId: deleteLeaveBalance
+      tags: [LeaveBalances]
+      summary: Delete leave balance
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Leave balance deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /leavebalances/employee/{employeeId}/year/{year}:
+    get:
+      operationId: getEmployeeLeaveBalances
+      tags: [LeaveBalances]
+      summary: Get employee balances for year
+      parameters:
+        - name: employeeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: year
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Employee leave balances
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LeaveBalanceResponse'
+
+  /leavebalances/initialize/{year}:
+    post:
+      operationId: initializeLeaveBalances
+      tags: [LeaveBalances]
+      summary: Initialize balances for year
+      description: Requires SA or TA role
+      parameters:
+        - name: year
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Balances initialized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  # ==================== LEAVE REQUESTS ====================
+  /leaverequests:
+    get:
+      operationId: getAllLeaveRequests
+      tags: [LeaveRequests]
+      summary: Get all leave requests
+      parameters:
+        - name: employeeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Pending, Approved, Rejected, Cancelled]
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Leave request list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LeaveRequestResponse'
+    post:
+      operationId: createLeaveRequest
+      tags: [LeaveRequests]
+      summary: Submit leave request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveRequestRequest'
+      responses:
+        '201':
+          description: Leave request submitted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveRequestResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /leaverequests/{id}:
+    get:
+      operationId: getLeaveRequestById
+      tags: [LeaveRequests]
+      summary: Get leave request by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Leave request details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveRequestResponse'
+    delete:
+      operationId: deleteLeaveRequest
+      tags: [LeaveRequests]
+      summary: Delete leave request
+      description: Requires SA or TA role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Leave request deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /leaverequests/pending:
+    get:
+      operationId: getPendingLeaveRequests
+      tags: [LeaveRequests]
+      summary: Get pending leave requests
+      description: Requires SA, TA, or MGR role
+      responses:
+        '200':
+          description: Pending leave requests
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LeaveRequestResponse'
+
+  /leaverequests/{id}/process:
+    post:
+      operationId: processLeaveRequest
+      tags: [LeaveRequests]
+      summary: Approve or reject leave request
+      description: Requires SA, TA, or MGR role. Send approved=true to approve, approved=false to reject.
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '200':
+          description: Leave request processed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LeaveRequestResponse'
+
+  /leaverequests/{id}/cancel:
+    post:
+      operationId: cancelLeaveRequest
+      tags: [LeaveRequests]
+      summary: Cancel leave request
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Leave request cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  # ==================== SALARY COMPONENTS ====================
+  /salarycomponents:
+    get:
+      operationId: getAllSalaryComponents
+      tags: [SalaryComponents]
+      summary: Get all salary components
+      parameters:
+        - name: includeInactive
+          in: query
+          schema:
+            type: boolean
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [Earning, Deduction]
+      responses:
+        '200':
+          description: Salary component list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SalaryComponentResponse'
+    post:
+      operationId: createSalaryComponent
+      tags: [SalaryComponents]
+      summary: Create salary component
+      description: Requires SA or TA role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalaryComponentRequest'
+      responses:
+        '201':
+          description: Component created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SalaryComponentResponse'
+
+  /salarycomponents/earnings:
+    get:
+      operationId: getEarningComponents
+      tags: [SalaryComponents]
+      summary: Get earning components only
+      responses:
+        '200':
+          description: Earning components
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SalaryComponentResponse'
+
+  /salarycomponents/deductions:
+    get:
+      operationId: getDeductionComponents
+      tags: [SalaryComponents]
+      summary: Get deduction components only
+      responses:
+        '200':
+          description: Deduction components
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SalaryComponentResponse'
+
+  /salarycomponents/{id}:
+    get:
+      operationId: getSalaryComponentById
+      tags: [SalaryComponents]
+      summary: Get salary component by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Component details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SalaryComponentResponse'
+    put:
+      operationId: updateSalaryComponent
+      tags: [SalaryComponents]
+      summary: Update salary component
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalaryComponentRequest'
+      responses:
+        '200':
+          description: Component updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SalaryComponentResponse'
+    delete:
+      operationId: deleteSalaryComponent
+      tags: [SalaryComponents]
+      summary: Delete salary component
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Component deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  # ==================== SALARY STRUCTURES ====================
+  /salarystructures:
+    get:
+      operationId: getAllSalaryStructures
+      tags: [SalaryStructures]
+      summary: Get all salary structures
+      responses:
+        '200':
+          description: Salary structure list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SalaryStructureResponse'
+    post:
+      operationId: createSalaryStructure
+      tags: [SalaryStructures]
+      summary: Create salary structure
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalaryStructureRequest'
+      responses:
+        '201':
+          description: Structure created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SalaryStructureResponse'
+
+  /salarystructures/{id}:
+    get:
+      operationId: getSalaryStructureById
+      tags: [SalaryStructures]
+      summary: Get salary structure by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Structure details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SalaryStructureResponse'
+    put:
+      operationId: updateSalaryStructure
+      tags: [SalaryStructures]
+      summary: Update salary structure
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalaryStructureRequest'
+      responses:
+        '200':
+          description: Structure updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SalaryStructureResponse'
+    delete:
+      operationId: deleteSalaryStructure
+      tags: [SalaryStructures]
+      summary: Delete salary structure
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Structure deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /salarystructures/{id}/calculate:
+    get:
+      operationId: calculateGrossSalary
+      tags: [SalaryStructures]
+      summary: Calculate gross salary
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - name: workingDays
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: presentDays
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Calculated gross salary
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: number
+                        format: decimal
+
+  # ==================== PAYROLL RUNS ====================
+  /payrollruns:
+    get:
+      operationId: getAllPayrollRuns
+      tags: [PayrollRuns]
+      summary: Get payroll runs
+      parameters:
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Payroll run list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PayrollRunResponse'
+    post:
+      operationId: createPayrollRun
+      tags: [PayrollRuns]
+      summary: Create payroll run
+      description: Requires SA or TA role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayrollRunRequest'
+      responses:
+        '201':
+          description: Payroll run created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PayrollRunResponse'
+
+  /payrollruns/{id}:
+    get:
+      operationId: getPayrollRunById
+      tags: [PayrollRuns]
+      summary: Get payroll run by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Payroll run details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PayrollRunResponse'
+    delete:
+      operationId: deletePayrollRun
+      tags: [PayrollRuns]
+      summary: Delete payroll run
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Payroll run deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /payrollruns/{id}/process:
+    post:
+      operationId: processPayrollRun
+      tags: [PayrollRuns]
+      summary: Process payroll run
+      description: Generates payslips for all employees. Requires SA or TA role.
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Payroll processed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PayrollRunResponse'
+
+  # ==================== PAYSLIPS ====================
+  /payslips/{id}:
+    get:
+      operationId: getPayslipById
+      tags: [Payslips]
+      summary: Get payslip by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Payslip details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PayslipResponse'
+
+  /payslips/run/{runId}:
+    get:
+      operationId: getPayslipsByRun
+      tags: [Payslips]
+      summary: Get payslips by payroll run
+      description: Requires SA, TA, or MGR role
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Payslips for run
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PayslipResponse'
+
+  /payslips/employee/{employeeId}:
+    get:
+      operationId: getPayslipsByEmployee
+      tags: [Payslips]
+      summary: Get employee payslips
+      description: Requires SA, TA, or MGR role
+      parameters:
+        - name: employeeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Employee payslips
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PayslipResponse'
+
+  # ==================== USER TASKS ====================
+  /usertasks:
+    get:
+      operationId: getAllUserTasks
+      tags: [UserTasks]
+      summary: Get user tasks
+      parameters:
+        - name: ownerUserId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Pending, Actioned, Expired]
+        - name: entityType
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/UserTaskResponse'
+    post:
+      operationId: createUserTask
+      tags: [UserTasks]
+      summary: Create user task
+      description: Requires SA, TA, or MGR role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserTaskRequest'
+      responses:
+        '201':
+          description: Task created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserTaskResponse'
+
+  /usertasks/{id}:
+    get:
+      operationId: getUserTaskById
+      tags: [UserTasks]
+      summary: Get task by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Task details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserTaskResponse'
+    delete:
+      operationId: deleteUserTask
+      tags: [UserTasks]
+      summary: Delete task
+      description: Requires SA or TA role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Task deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /usertasks/pending/{ownerUserId}:
+    get:
+      operationId: getPendingTasksForUser
+      tags: [UserTasks]
+      summary: Get pending tasks for user
+      parameters:
+        - name: ownerUserId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Pending tasks
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/UserTaskResponse'
+
+  /usertasks/{id}/action:
+    post:
+      operationId: actionTask
+      tags: [UserTasks]
+      summary: Action a task
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserTaskActionRequest'
+      responses:
+        '200':
+          description: Task actioned
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UserTaskResponse'
+
+  # ==================== ASSETS ====================
+  /assets:
+    get:
+      operationId: getAllAssets
+      tags: [Assets]
+      summary: Get all assets
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Available, Assigned, UnderMaintenance, Disposed]
+        - name: assetType
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Asset list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AssetResponse'
+    post:
+      operationId: createAsset
+      tags: [Assets]
+      summary: Create asset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+      responses:
+        '201':
+          description: Asset created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AssetResponse'
+
+  /assets/{id}:
+    get:
+      operationId: getAssetById
+      tags: [Assets]
+      summary: Get asset by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Asset details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AssetResponse'
+    put:
+      operationId: updateAsset
+      tags: [Assets]
+      summary: Update asset
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetRequest'
+      responses:
+        '200':
+          description: Asset updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AssetResponse'
+    delete:
+      operationId: deleteAsset
+      tags: [Assets]
+      summary: Delete asset
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Asset deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /assets/{id}/assign:
+    post:
+      operationId: assignAsset
+      tags: [Assets]
+      summary: Assign asset to employee
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetAssignmentRequest'
+      responses:
+        '200':
+          description: Asset assigned
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AssetAssignmentResponse'
+
+  /assets/{id}/return:
+    post:
+      operationId: returnAsset
+      tags: [Assets]
+      summary: Return asset from employee
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetReturnRequest'
+      responses:
+        '200':
+          description: Asset returned
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AssetAssignmentResponse'
+
+  /assets/{id}/history:
+    get:
+      operationId: getAssetHistory
+      tags: [Assets]
+      summary: Get asset assignment history
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Assignment history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AssetAssignmentResponse'
+
+  # ==================== FORM TEMPLATES ====================
+  /formtemplates:
+    get:
+      operationId: getAllFormTemplates
+      tags: [FormTemplates]
+      summary: Get all form templates
+      parameters:
+        - name: regionId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: module
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Form template list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/FormTemplateResponse'
+    post:
+      operationId: createFormTemplate
+      tags: [FormTemplates]
+      summary: Create form template
+      description: Requires SA role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormTemplateRequest'
+      responses:
+        '201':
+          description: Template created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/FormTemplateResponse'
+
+  /formtemplates/{id}:
+    get:
+      operationId: getFormTemplateById
+      tags: [FormTemplates]
+      summary: Get form template by ID
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Template details
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/FormTemplateResponse'
+    put:
+      operationId: updateFormTemplate
+      tags: [FormTemplates]
+      summary: Update form template
+      description: Requires SA role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FormTemplateRequest'
+      responses:
+        '200':
+          description: Template updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/FormTemplateResponse'
+    delete:
+      operationId: deleteFormTemplate
+      tags: [FormTemplates]
+      summary: Delete form template
+      description: Requires SA role
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: Template deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBase'
+
+  /formtemplates/schema:
+    get:
+      operationId: getFormSchema
+      tags: [FormTemplates]
+      summary: Get form schema for region and module
+      parameters:
+        - name: regionId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: module
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Form schema
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseBase'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/FormTemplateResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+# ==================== COMPONENTS ====================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token with claims tenant_id, user_id, role
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthorized:
+      description: Invalid or missing JWT token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadRequest:
+      description: Validation errors
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    # ==================== COMMON ====================
+    ApiResponseBase:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+        errorCode:
+          type: string
+          nullable: true
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          nullable: true
+
+    # ==================== AUTH ====================
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        refreshToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        user:
+          $ref: '#/components/schemas/UserInfo'
+
+    UserInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          type: string
+          enum: [SA, TA, MGR, PA, EMP]
+        tenantId:
+          type: string
+          format: uuid
+          nullable: true
+
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+
+    RefreshTokenResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+          nullable: true
+
+    LogoutRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          nullable: true
+
+    # ==================== REGIONS ====================
+    RegionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        currencyCode:
+          type: string
+        dateFormat:
+          type: string
+        direction:
+          type: string
+          enum: [ltr, rtl]
+        languageCode:
+          type: string
+        timezone:
+          type: string
+
+    # ==================== TENANTS ====================
+    TenantOnboardingRequest:
+      type: object
+      required: [organizationName, subdomain, regionId, adminFirstName, adminLastName, adminEmail, adminPassword]
+      properties:
+        organizationName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        subdomain:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+        regionId:
+          type: string
+          format: uuid
+        adminFirstName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        adminLastName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        adminEmail:
+          type: string
+          format: email
+        adminPassword:
+          type: string
+          minLength: 8
+          maxLength: 100
+        contactPhone:
+          type: string
+          nullable: true
+        subscriptionStartDate:
+          type: string
+          format: date-time
+          nullable: true
+
+    TenantOnboardingResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+          format: uuid
+        organizationName:
+          type: string
+        subdomain:
+          type: string
+        tenantUrl:
+          type: string
+        region:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            code:
+              type: string
+            name:
+              type: string
+            currencyCode:
+              type: string
+            languageCode:
+              type: string
+            timezone:
+              type: string
+        adminUser:
+          type: object
+          properties:
+            userId:
+              type: string
+              format: uuid
+            email:
+              type: string
+            fullName:
+              type: string
+            role:
+              type: string
+        subscription:
+          type: object
+          properties:
+            startDate:
+              type: string
+              format: date-time
+            endDate:
+              type: string
+              format: date-time
+              nullable: true
+            isActive:
+              type: boolean
+
+    CheckDomainResponse:
+      type: object
+      properties:
+        available:
+          type: boolean
+
+    # ==================== DEPARTMENTS ====================
+    DepartmentRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        code:
+          type: string
+          maxLength: 50
+          nullable: true
+        parentDepartmentId:
+          type: string
+          format: uuid
+          nullable: true
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+        headUserId:
+          type: string
+          format: uuid
+          nullable: true
+        isActive:
+          type: boolean
+          default: true
+
+    DepartmentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+          nullable: true
+        parentDepartmentId:
+          type: string
+          format: uuid
+          nullable: true
+        parentDepartmentName:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        headUserId:
+          type: string
+          format: uuid
+          nullable: true
+        headUserName:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        employeeCount:
+          type: integer
+        childDepartmentCount:
+          type: integer
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    DepartmentHierarchyResponse:
+      allOf:
+        - $ref: '#/components/schemas/DepartmentResponse'
+        - type: object
+          properties:
+            children:
+              type: array
+              items:
+                $ref: '#/components/schemas/DepartmentHierarchyResponse'
+
+    # ==================== DESIGNATIONS ====================
+    DesignationRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 2
+          maxLength: 200
+        code:
+          type: string
+          maxLength: 50
+          nullable: true
+        level:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 1
+        description:
+          type: string
+          maxLength: 1000
+          nullable: true
+        isActive:
+          type: boolean
+          default: true
+
+    DesignationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        code:
+          type: string
+          nullable: true
+        level:
+          type: integer
+        description:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        employeeCount:
+          type: integer
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== LOCATIONS ====================
+    LocationRequest:
+      type: object
+      required: [name, address, country]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        code:
+          type: string
+          maxLength: 50
+          nullable: true
+        address:
+          type: string
+          maxLength: 500
+        city:
+          type: string
+          maxLength: 100
+          nullable: true
+        state:
+          type: string
+          maxLength: 100
+          nullable: true
+        country:
+          type: string
+          maxLength: 100
+        postalCode:
+          type: string
+          maxLength: 20
+          nullable: true
+        latitude:
+          type: number
+          format: decimal
+          minimum: -90
+          maximum: 90
+          nullable: true
+        longitude:
+          type: number
+          format: decimal
+          minimum: -180
+          maximum: 180
+          nullable: true
+        radiusMeters:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          nullable: true
+        contactPhone:
+          type: string
+          maxLength: 20
+          nullable: true
+        contactEmail:
+          type: string
+          format: email
+          maxLength: 255
+          nullable: true
+        isActive:
+          type: boolean
+          default: true
+
+    LocationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+          nullable: true
+        address:
+          type: string
+        city:
+          type: string
+          nullable: true
+        state:
+          type: string
+          nullable: true
+        country:
+          type: string
+        postalCode:
+          type: string
+          nullable: true
+        fullAddress:
+          type: string
+        latitude:
+          type: number
+          format: decimal
+          nullable: true
+        longitude:
+          type: number
+          format: decimal
+          nullable: true
+        radiusMeters:
+          type: integer
+          nullable: true
+        hasGeofence:
+          type: boolean
+        contactPhone:
+          type: string
+          nullable: true
+        contactEmail:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        employeeCount:
+          type: integer
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== EMPLOYEES ====================
+    EmployeeRequest:
+      type: object
+      required: [employeeCode, firstName, lastName, email, dateOfBirth, joiningDate, departmentId, designationId, locationId]
+      properties:
+        employeeCode:
+          type: string
+          maxLength: 50
+        firstName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 20
+          nullable: true
+        dateOfBirth:
+          type: string
+          format: date
+        gender:
+          type: string
+          maxLength: 20
+          nullable: true
+        joiningDate:
+          type: string
+          format: date
+        departmentId:
+          type: string
+          format: uuid
+        designationId:
+          type: string
+          format: uuid
+        locationId:
+          type: string
+          format: uuid
+        reportingManagerId:
+          type: string
+          format: uuid
+          nullable: true
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum: [Active, OnLeave, OnSuspension, Exited]
+          default: Active
+        dynamicData:
+          type: object
+          additionalProperties: true
+          nullable: true
+
+    EmployeeResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        dateOfBirth:
+          type: string
+          format: date
+          nullable: true
+        age:
+          type: integer
+          nullable: true
+        gender:
+          type: string
+          nullable: true
+        joiningDate:
+          type: string
+          format: date
+        tenureDays:
+          type: integer
+        departmentId:
+          type: string
+          format: uuid
+          nullable: true
+        departmentName:
+          type: string
+        designationId:
+          type: string
+          format: uuid
+          nullable: true
+        designationTitle:
+          type: string
+        locationId:
+          type: string
+          format: uuid
+          nullable: true
+        locationName:
+          type: string
+        reportingManagerId:
+          type: string
+          format: uuid
+          nullable: true
+        reportingManagerName:
+          type: string
+          nullable: true
+        userId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum: [Active, OnLeave, OnSuspension, Exited]
+        statusText:
+          type: string
+        dynamicData:
+          type: object
+          additionalProperties: true
+          nullable: true
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== SHIFT MASTERS ====================
+    ShiftMasterRequest:
+      type: object
+      required: [name, startTime, endTime, totalHours]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        code:
+          type: string
+          maxLength: 50
+          nullable: true
+        startTime:
+          type: string
+          description: TimeSpan format e.g. "09:00:00"
+        endTime:
+          type: string
+          description: TimeSpan format e.g. "18:00:00"
+        gracePeriodMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
+          default: 15
+        totalHours:
+          type: number
+          format: decimal
+          minimum: 0.1
+          maximum: 24
+        isActive:
+          type: boolean
+          default: true
+
+    ShiftMasterResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+          nullable: true
+        startTime:
+          type: string
+        endTime:
+          type: string
+        startTimeFormatted:
+          type: string
+        endTimeFormatted:
+          type: string
+        gracePeriodMinutes:
+          type: integer
+        totalHours:
+          type: number
+          format: decimal
+        isActive:
+          type: boolean
+        employeeCount:
+          type: integer
+        tenantId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== EMPLOYEE ROSTERS ====================
+    EmployeeRosterRequest:
+      type: object
+      required: [employeeId, shiftId, effectiveDate]
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        shiftId:
+          type: string
+          format: uuid
+        effectiveDate:
+          type: string
+          format: date
+
+    EmployeeRosterResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        employeeName:
+          type: string
+        shiftId:
+          type: string
+          format: uuid
+        shiftName:
+          type: string
+        shiftCode:
+          type: string
+        shiftStartTime:
+          type: string
+        shiftEndTime:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        effectiveDateFormatted:
+          type: string
+        daysActive:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== ATTENDANCE LOGS ====================
+    ClockInRequest:
+      type: object
+      required: [employeeId]
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        latitude:
+          type: number
+          format: decimal
+          minimum: -90
+          maximum: 90
+          nullable: true
+        longitude:
+          type: number
+          format: decimal
+          minimum: -180
+          maximum: 180
+          nullable: true
+
+    ClockOutRequest:
+      type: object
+      required: [employeeId]
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+
+    RegularizationRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+
+    AttendanceLogResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        employeeName:
+          type: string
+        date:
+          type: string
+          format: date
+        dateFormatted:
+          type: string
+        clockIn:
+          type: string
+          format: date-time
+          nullable: true
+        clockInFormatted:
+          type: string
+          nullable: true
+        clockInIp:
+          type: string
+          nullable: true
+        clockInLatitude:
+          type: number
+          format: decimal
+          nullable: true
+        clockInLongitude:
+          type: number
+          format: decimal
+          nullable: true
+        clockInWithinGeofence:
+          type: boolean
+          nullable: true
+        clockOut:
+          type: string
+          format: date-time
+          nullable: true
+        clockOutFormatted:
+          type: string
+          nullable: true
+        clockOutIp:
+          type: string
+          nullable: true
+        totalHours:
+          type: number
+          format: decimal
+          nullable: true
+        status:
+          type: string
+          enum: [Present, Absent, Late, HalfDay]
+        isLate:
+          type: boolean
+        lateByMinutes:
+          type: integer
+        isRegularized:
+          type: boolean
+        regularizationReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== LEAVE TYPES ====================
+    LeaveTypeRequest:
+      type: object
+      required: [name, code, maxDaysPerYear]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        code:
+          type: string
+          minLength: 2
+          maxLength: 10
+        maxDaysPerYear:
+          type: number
+          format: decimal
+          minimum: 0.5
+          maximum: 365
+        isCarryForward:
+          type: boolean
+          default: false
+        requiresApproval:
+          type: boolean
+          default: true
+        isActive:
+          type: boolean
+          default: true
+
+    LeaveTypeResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        maxDaysPerYear:
+          type: number
+          format: decimal
+        isCarryForward:
+          type: boolean
+        requiresApproval:
+          type: boolean
+        isActive:
+          type: boolean
+        employeeCount:
+          type: integer
+        pendingRequestsCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== LEAVE BALANCES ====================
+    LeaveBalanceRequest:
+      type: object
+      required: [employeeId, leaveTypeId, year, accrued]
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        leaveTypeId:
+          type: string
+          format: uuid
+        year:
+          type: integer
+          minimum: 2020
+          maximum: 2100
+        accrued:
+          type: number
+          format: decimal
+          minimum: 0
+          maximum: 365
+
+    LeaveBalanceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        employeeName:
+          type: string
+        leaveTypeId:
+          type: string
+          format: uuid
+        leaveTypeName:
+          type: string
+        leaveTypeCode:
+          type: string
+        year:
+          type: integer
+        accrued:
+          type: number
+          format: decimal
+        used:
+          type: number
+          format: decimal
+        balance:
+          type: number
+          format: decimal
+        usedPercentage:
+          type: number
+          format: decimal
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== LEAVE REQUESTS ====================
+    LeaveRequestRequest:
+      type: object
+      required: [employeeId, leaveTypeId, startDate, endDate]
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        leaveTypeId:
+          type: string
+          format: uuid
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    ApprovalRequest:
+      type: object
+      required: [approved]
+      properties:
+        approved:
+          type: boolean
+        comments:
+          type: string
+          maxLength: 500
+          nullable: true
+
+    LeaveRequestResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        employeeName:
+          type: string
+        leaveTypeId:
+          type: string
+          format: uuid
+        leaveTypeName:
+          type: string
+        leaveTypeCode:
+          type: string
+        startDate:
+          type: string
+          format: date
+        startDateFormatted:
+          type: string
+        endDate:
+          type: string
+          format: date
+        endDateFormatted:
+          type: string
+        daysCount:
+          type: number
+          format: decimal
+        reason:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [Pending, Approved, Rejected, Cancelled]
+        approvedBy:
+          type: string
+          format: uuid
+          nullable: true
+        approverName:
+          type: string
+          nullable: true
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        approverComments:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        modifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== SALARY COMPONENTS ====================
+    SalaryComponentRequest:
+      type: object
+      required: [name, code, type]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        code:
+          type: string
+          minLength: 2
+          maxLength: 50
+          pattern: '^[A-Z0-9_-]+$'
+        type:
+          type: string
+          enum: [Earning, Deduction]
+        isTaxable:
+          type: boolean
+          default: false
+        isActive:
+          type: boolean
+          default: true
+
+    SalaryComponentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        type:
+          type: string
+          enum: [Earning, Deduction]
+        typeDisplay:
+          type: string
+        isTaxable:
+          type: boolean
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== SALARY STRUCTURES ====================
+    SalaryStructureRequest:
+      type: object
+      required: [name, componentsJson]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+        componentsJson:
+          type: string
+          description: 'JSON string: [{"componentId":"guid","amount":5000,"calculationType":"Fixed"}]'
+
+    SalaryStructureResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        componentsJson:
+          type: string
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalaryComponentDetail'
+        employeesUsingCount:
+          type: integer
+        totalMonthlyGross:
+          type: number
+          format: decimal
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    SalaryComponentDetail:
+      type: object
+      properties:
+        componentId:
+          type: string
+          format: uuid
+        componentCode:
+          type: string
+        componentName:
+          type: string
+        componentType:
+          type: string
+        amount:
+          type: number
+          format: decimal
+        calculationType:
+          type: string
+
+    # ==================== PAYROLL RUNS ====================
+    PayrollRunRequest:
+      type: object
+      required: [month, year]
+      properties:
+        month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        year:
+          type: integer
+          minimum: 2020
+          maximum: 2100
+
+    PayrollRunResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        month:
+          type: integer
+        year:
+          type: integer
+        monthYearDisplay:
+          type: string
+        status:
+          type: string
+          enum: [Draft, Processed, Finalized]
+        statusDisplay:
+          type: string
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        s3PathPdfBundle:
+          type: string
+          nullable: true
+        totalEmployees:
+          type: integer
+        processedPayslips:
+          type: integer
+        totalGrossPay:
+          type: number
+          format: decimal
+        totalNetPay:
+          type: number
+          format: decimal
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== PAYSLIPS ====================
+    PayslipResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        payrollRunId:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        employeeName:
+          type: string
+        month:
+          type: integer
+        year:
+          type: integer
+        monthYearDisplay:
+          type: string
+        workingDays:
+          type: integer
+        presentDays:
+          type: integer
+        grossEarnings:
+          type: number
+          format: decimal
+        totalDeductions:
+          type: number
+          format: decimal
+        netPay:
+          type: number
+          format: decimal
+        breakdownJson:
+          type: string
+        breakdown:
+          $ref: '#/components/schemas/PayslipBreakdown'
+        pdfPath:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PayslipBreakdown:
+      type: object
+      nullable: true
+      properties:
+        earnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/PayslipLineItem'
+        deductions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PayslipLineItem'
+
+    PayslipLineItem:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        amount:
+          type: number
+          format: decimal
+        calculationNote:
+          type: string
+          nullable: true
+
+    # ==================== USER TASKS ====================
+    UserTaskRequest:
+      type: object
+      required: [ownerUserId, title, entityType, entityId]
+      properties:
+        ownerUserId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        actionUrl:
+          type: string
+          nullable: true
+        priority:
+          type: string
+          enum: [Low, Normal, High]
+          default: Normal
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+
+    UserTaskActionRequest:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [Complete, Dismiss]
+
+    UserTaskResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        ownerUserId:
+          type: string
+          format: uuid
+        ownerName:
+          type: string
+        title:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [Pending, Actioned, Expired]
+        actionUrl:
+          type: string
+          nullable: true
+        priority:
+          type: string
+          enum: [Low, Normal, High]
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+        actionedAt:
+          type: string
+          format: date-time
+          nullable: true
+        isOverdue:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    # ==================== ASSETS ====================
+    AssetRequest:
+      type: object
+      required: [assetCode, assetType]
+      properties:
+        assetCode:
+          type: string
+        assetType:
+          type: string
+        make:
+          type: string
+          nullable: true
+        model:
+          type: string
+          nullable: true
+        serialNumber:
+          type: string
+          nullable: true
+        purchaseDate:
+          type: string
+          format: date
+          nullable: true
+        purchasePrice:
+          type: number
+          format: decimal
+          nullable: true
+        status:
+          type: string
+          enum: [Available, Assigned, UnderMaintenance, Disposed]
+          default: Available
+
+    AssetResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        assetCode:
+          type: string
+        assetType:
+          type: string
+        make:
+          type: string
+          nullable: true
+        model:
+          type: string
+          nullable: true
+        serialNumber:
+          type: string
+          nullable: true
+        purchaseDate:
+          type: string
+          format: date
+          nullable: true
+        purchasePrice:
+          type: number
+          format: decimal
+          nullable: true
+        status:
+          type: string
+          enum: [Available, Assigned, UnderMaintenance, Disposed]
+        currentAssigneeName:
+          type: string
+          nullable: true
+        currentAssigneeId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    AssetAssignmentRequest:
+      type: object
+      required: [employeeId]
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        assignedCondition:
+          type: string
+          nullable: true
+
+    AssetReturnRequest:
+      type: object
+      properties:
+        returnedCondition:
+          type: string
+          nullable: true
+        returnNotes:
+          type: string
+          nullable: true
+
+    AssetAssignmentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        assetId:
+          type: string
+          format: uuid
+        assetCode:
+          type: string
+        assetType:
+          type: string
+        employeeId:
+          type: string
+          format: uuid
+        employeeName:
+          type: string
+        assignedDate:
+          type: string
+          format: date
+        returnedDate:
+          type: string
+          format: date
+          nullable: true
+        assignedCondition:
+          type: string
+          nullable: true
+        returnedCondition:
+          type: string
+          nullable: true
+        returnNotes:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    # ==================== FORM TEMPLATES ====================
+    FormTemplateRequest:
+      type: object
+      required: [regionId, module, schemaJson]
+      properties:
+        regionId:
+          type: string
+          format: uuid
+        module:
+          type: string
+        schemaJson:
+          type: string
+        isActive:
+          type: boolean
+          default: true
+
+    FormTemplateResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        regionId:
+          type: string
+          format: uuid
+        regionCode:
+          type: string
+        regionName:
+          type: string
+        module:
+          type: string
+        schemaJson:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
